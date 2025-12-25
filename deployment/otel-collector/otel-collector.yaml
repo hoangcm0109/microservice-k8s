@@ -1,0 +1,68 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: "0.0.0.0:4318"
+      grpc:
+        endpoint: "0.0.0.0:4317"
+
+processors:
+  batch:
+    timeout: 1s
+
+  transform/fix_kafka_metrics:
+    error_mode: ignore
+    metric_statements:
+      - context: metric
+        statements:
+          # Xóa description của 2 metric bị lỗi để tránh xung đột
+          - set(description, "") where name == "kafka_consumer_fetch_manager_records_lag_max"
+          - set(description, "") where name == "kafka_consumer_fetch_manager_records_lead_min"
+
+exporters:
+  logging:
+    loglevel: debug
+
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+    const_labels:
+      label1: value1
+
+  zipkin:
+    endpoint: "http://zipkin:9411/api/v2/spans"
+    format: "proto"
+
+  otlp:
+    endpoint: "46.250.229.154:4317"
+    tls:
+      insecure: true
+
+  loki:
+    endpoint: "http://loki:3100/loki/api/v1/push"
+
+# https://github.com/open-telemetry/opentelemetry-collector/blob/main/extension/README.md
+extensions:
+  # responsible for responding to health check calls on behalf of the collector.
+  health_check:
+    endpoint: 0.0.0.0:13133
+  # fetches the collector’s performance data
+  pprof:
+    endpoint: 0.0.0.0:1888
+  # serves as a http endpoint that provides live debugging data about instrumented components.
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+service:
+  extensions: [ health_check, pprof, zpages ]
+  pipelines:
+    metrics:
+      receivers: [ otlp ]
+      processors: [ transform/fix_kafka_metrics, batch ]
+      exporters: [ prometheus, logging]
+    traces:
+      receivers: [ otlp ]
+      processors: [ batch ]
+      exporters: [ zipkin, logging, otlp ]
+    logs:
+      receivers: [ otlp ]
+      exporters: [ loki ]

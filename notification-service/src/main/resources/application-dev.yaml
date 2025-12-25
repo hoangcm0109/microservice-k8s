@@ -1,0 +1,18 @@
+eureka:
+  client:
+    fetch-registry: true
+    register-with-eureka: true
+    service-url:
+      defaultZone: http://eureka:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    instance-id: notification-service:8084
+spring:
+  kafka:
+    bootstrap-servers: kafka:9092
+management:
+  otlp:
+    metrics:
+      export:
+        url: http://46.250.229.154:4318/v1/metrics
+        step: 10s
